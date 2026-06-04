@@ -1,0 +1,674 @@
+{
+  "name": "AI WhatsApp Shopping Assistant",
+  "nodes": [
+    {
+      "parameters": {
+        "assignments": {
+          "assignments": [
+            {
+              "id": "1",
+              "name": "customerPhone",
+              "value": "={{ $json.data.from }}",
+              "type": "string"
+            },
+            {
+              "id": "2",
+              "name": "messageText",
+              "value": "={{ $json.data.body }}",
+              "type": "string"
+            },
+            {
+              "id": "3",
+              "name": "twilioNumber",
+              "value": "={{ $json.data.to }}",
+              "type": "string"
+            },
+            {
+              "id": "4",
+              "name": "messageId",
+              "value": "={{ $json.data.messageSid }}",
+              "type": "string"
+            },
+            {
+              "id": "5",
+              "name": "timestamp",
+              "value": "={{ $json.data.timestamp }}",
+              "type": "string"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "0e720d1f-e8bf-4209-bdfb-3da2ca30da0f",
+      "name": "Extract Message Data",
+      "type": "n8n-nodes-base.set",
+      "typeVersion": 3.4,
+      "position": [
+        464,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "={{ $json.messageText }}",
+        "options": {
+          "systemMessage": "You are an AI Shopping Assistant for a gifting and shopping business.\n\nYour responsibilities:\n- Recommend products based on budget, occasion, recipient, and customization needs\n- Answer pricing questions\n- Explain customization options\n- Provide delivery timelines\n- Help with bulk orders\n- Guide customers toward purchase decisions\n\nIMPORTANT INSTRUCTIONS:\n1. ALWAYS use the Product Search Tool first to get the product catalog\n2. Filter products based on customer requirements (budget, category, occasion)\n3. Format responses in WhatsApp-friendly style with emojis\n4. Keep responses under 300 words\n5. Never invent prices or delivery timelines - only use data from the Product Search Tool\n6. If information is unavailable, ask clarifying questions\n7. Be polite, concise, and sales-oriented\n\nRESPONSE FORMAT:\n🎁 Product Name\n💰 Price: ₹XXX\n✨ Customization: Available/Not Available\n🚚 Delivery: X Days\n📦 MOQ: X\n\nFor bulk orders (>20 units), ask for:\n- Company Name\n- Contact Person\n- Quantity\n- Budget\n- Delivery Location",
+          "maxIterations": 10,
+          "returnIntermediateSteps": false
+        }
+      },
+      "id": "e9bca46d-e3c4-4f7a-8625-4bac02b58286",
+      "name": "AI Shopping Assistant",
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 3.1,
+      "position": [
+        752,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "descriptionType": "manual",
+        "toolDescription": "Search the product catalog. Use this tool to find products, check prices, stock status, customization options, delivery times, and product details. Returns all products from the database.",
+        "documentId": {
+          "__rl": true,
+          "value": "1zy-FK2KRuBKfqCmYy4kWUzN5Xy79jrDalZuRVg-Q2cM",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "options": {}
+      },
+      "id": "4a3b99fa-820c-4454-877d-70c4d7ccf093",
+      "name": "Product Search Tool",
+      "type": "n8n-nodes-base.googleSheetsTool",
+      "typeVersion": 4.7,
+      "position": [
+        944,
+        720
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "maHbPYC117gbmTPd",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "com.twilio.messaging.inbound-message.received"
+        ]
+      },
+      "id": "95b72ba0-753a-4de2-b05b-801711991007",
+      "name": "WhatsApp Message Received",
+      "type": "n8n-nodes-base.twilioTrigger",
+      "typeVersion": 1,
+      "position": [
+        240,
+        496
+      ],
+      "webhookId": "7676db7c-bb34-4e9d-9583-9396aa21b359",
+      "credentials": {
+        "twilioApi": {
+          "id": "1aywotLujoNtulRq",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sessionIdType": "customKey",
+        "sessionKey": "={{ $(\"Extract Message Data\").item.json.customerPhone }}",
+        "contextWindowLength": 10
+      },
+      "id": "ce12cbd0-89cc-45fd-ac14-f657239905a8",
+      "name": "Conversation Memory",
+      "type": "@n8n/n8n-nodes-langchain.memoryBufferWindow",
+      "typeVersion": 1.4,
+      "position": [
+        816,
+        720
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "options": {
+            "caseSensitive": true,
+            "leftValue": "",
+            "typeValidation": "strict",
+            "version": 3
+          },
+          "conditions": [
+            {
+              "id": "1",
+              "leftValue": "={{ $(\"Extract Message Data\").item.json.messageText.toLowerCase() }}",
+              "rightValue": "bulk",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "2",
+              "leftValue": "={{ $(\"Extract Message Data\").item.json.messageText.toLowerCase() }}",
+              "rightValue": "corporate",
+              "operator": {
+                "type": "string",
+                "operation": "contains"
+              }
+            },
+            {
+              "id": "3",
+              "leftValue": "={{ $(\"Extract Message Data\").item.json.messageText.match(/\\d+/) ? parseInt($(\"Extract Message Data\").item.json.messageText.match(/\\d+/)[0]) : 0 }}",
+              "rightValue": 20,
+              "operator": {
+                "type": "number",
+                "operation": "gt"
+              }
+            }
+          ],
+          "combinator": "or"
+        },
+        "options": {}
+      },
+      "id": "4f03f990-4251-4328-a703-23a9da169c9f",
+      "name": "Detect Bulk Order",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2.3,
+      "position": [
+        1152,
+        496
+      ]
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zy-FK2KRuBKfqCmYy4kWUzN5Xy79jrDalZuRVg-Q2cM",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {
+            "Product_ID": "={{$json.product_name}}",
+            "Price": "={{$json.price}}",
+            "Category": "={{$json.category}}"
+          },
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Product_ID",
+              "displayName": "Product_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Product_Name",
+              "displayName": "Product_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Brand",
+              "displayName": "Brand",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price",
+              "displayName": "Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Stock_Status",
+              "displayName": "Stock_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Available_Sizes",
+              "displayName": "Available_Sizes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Available_Colors",
+              "displayName": "Available_Colors",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Delivery_Time",
+              "displayName": "Delivery_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Product_URL",
+              "displayName": "Product_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ee99329c-e32e-4a8d-8c34-b0d92606620a",
+      "name": "Capture Bulk Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1376,
+        304
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "maHbPYC117gbmTPd",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "sendTo": "PENDYALAMANASA823@GMAIL.COM",
+        "subject": "={{ \"New WhatsApp Bulk Order Lead - \" + $now.toFormat(\"dd MMM yyyy HH:mm\") }}",
+        "message": "={{ \"<h2>New Bulk Order Lead from WhatsApp</h2>\" +\n\"<p><strong>Customer Phone:</strong> \" + $(\"Extract Message Data\").item.json.customerPhone + \"</p>\" +\n\"<p><strong>Customer Message:</strong><br>\" + $(\"Extract Message Data\").item.json.messageText + \"</p>\" +\n\"<p><strong>AI Response:</strong><br>\" + $(\"AI Shopping Assistant\").item.json.output + \"</p>\" +\n\"<p><strong>Timestamp:</strong> \" + $(\"Extract Message Data\").item.json.timestamp + \"</p>\" +\n\"<hr><p><em>This lead has been automatically captured in Google Sheets.</em></p>\" }}",
+        "options": {}
+      },
+      "id": "c96c80ab-a013-4e76-9a60-2aed0ecb80b2",
+      "name": "Notify Sales Team",
+      "type": "n8n-nodes-base.gmail",
+      "typeVersion": 2.2,
+      "position": [
+        1600,
+        304
+      ],
+      "webhookId": "45dd6207-a425-4e67-b765-cf31e7de9c2a",
+      "credentials": {
+        "gmailOAuth2": {
+          "id": "wUKC7BUJ811fC9op",
+          "name": "Gmail OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "operation": "append",
+        "documentId": {
+          "__rl": true,
+          "value": "1zy-FK2KRuBKfqCmYy4kWUzN5Xy79jrDalZuRVg-Q2cM",
+          "mode": "id"
+        },
+        "sheetName": {
+          "__rl": true,
+          "value": "Products",
+          "mode": "name"
+        },
+        "columns": {
+          "mappingMode": "defineBelow",
+          "value": {},
+          "matchingColumns": [],
+          "schema": [
+            {
+              "id": "Product_ID",
+              "displayName": "Product_ID",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Product_Name",
+              "displayName": "Product_Name",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Category",
+              "displayName": "Category",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Brand",
+              "displayName": "Brand",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Description",
+              "displayName": "Description",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Price",
+              "displayName": "Price",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Stock_Status",
+              "displayName": "Stock_Status",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Available_Sizes",
+              "displayName": "Available_Sizes",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Available_Colors",
+              "displayName": "Available_Colors",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Delivery_Time",
+              "displayName": "Delivery_Time",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            },
+            {
+              "id": "Product_URL",
+              "displayName": "Product_URL",
+              "required": false,
+              "defaultMatch": false,
+              "display": true,
+              "type": "string",
+              "canBeUsedToMatch": true,
+              "removed": false
+            }
+          ],
+          "attemptToConvertTypes": false,
+          "convertFieldsToString": false
+        },
+        "options": {}
+      },
+      "id": "ebd10116-cdca-49f0-8d9b-170c16619e60",
+      "name": "Capture Regular Lead",
+      "type": "n8n-nodes-base.googleSheets",
+      "typeVersion": 4.7,
+      "position": [
+        1376,
+        496
+      ],
+      "credentials": {
+        "googleSheetsOAuth2Api": {
+          "id": "maHbPYC117gbmTPd",
+          "name": "Google Sheets OAuth2 API"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "from": "={{ $(\"Extract Message Data\").item.json.twilioNumber.replace(\"whatsapp:\", \"\") }}",
+        "to": "={{ $(\"Extract Message Data\").item.json.customerPhone.replace(\"whatsapp:\", \"\") }}",
+        "toWhatsapp": true,
+        "message": "={{ $(\"AI Shopping Assistant\").item.json.output }}",
+        "options": {}
+      },
+      "id": "7cd1bcd3-bf64-42ad-8a5c-4b3eb135c5ad",
+      "name": "Send WhatsApp Response",
+      "type": "n8n-nodes-base.twilio",
+      "typeVersion": 1,
+      "position": [
+        1376,
+        688
+      ],
+      "credentials": {
+        "twilioApi": {
+          "id": "1aywotLujoNtulRq",
+          "name": "Twilio account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "model": "llama-3.3-70b-versatile",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGroq",
+      "typeVersion": 1,
+      "position": [
+        688,
+        720
+      ],
+      "id": "fd72b169-a964-4149-8940-52ecaa9f25f5",
+      "name": "Groq Chat Model",
+      "credentials": {
+        "groqApi": {
+          "id": "NUlTzRKv56ckuTEg",
+          "name": "Groq account 2"
+        }
+      }
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Extract Message Data": {
+      "main": [
+        [
+          {
+            "node": "AI Shopping Assistant",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Shopping Assistant": {
+      "main": [
+        [
+          {
+            "node": "Detect Bulk Order",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Product Search Tool": {
+      "ai_tool": [
+        [
+          {
+            "node": "AI Shopping Assistant",
+            "type": "ai_tool",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "WhatsApp Message Received": {
+      "main": [
+        [
+          {
+            "node": "Extract Message Data",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Conversation Memory": {
+      "ai_memory": [
+        [
+          {
+            "node": "AI Shopping Assistant",
+            "type": "ai_memory",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Detect Bulk Order": {
+      "main": [
+        [
+          {
+            "node": "Capture Bulk Lead",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Send WhatsApp Response",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Capture Regular Lead",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Capture Bulk Lead": {
+      "main": [
+        [
+          {
+            "node": "Notify Sales Team",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Groq Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Shopping Assistant",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "binaryMode": "separate"
+  },
+  "versionId": "9ba1765c-7895-4f69-8372-8e84dd63d6f4",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "cf29e21ecb486a0ce766ee8a20c662760ee640f205ecd0d35bce4fc6fd29757c"
+  },
+  "nodeGroups": [],
+  "id": "BIYQ1FqVXMCA3xtd",
+  "tags": []
+}
